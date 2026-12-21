@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import ccxt
+import yfinance as yf
+
+
+class MarketDataError(Exception):
+    """Raised when a market-data provider cannot return usable data."""
+
+
+async def get_crypto_ohlcv(symbol: str, timeframe: str = "1h", limit: int = 100) -> list[dict[str, Any]]:
+    def _fetch() -> list[dict[str, Any]]:
+        exchange = ccxt.binance({"enableRateLimit": True})
+        rows = exchange.fetch_ohlcv(symbol.upper(), timeframe=timeframe, limit=limit)
+        return [
+            {"time": row[0], "open": row[1], "high": row[2], "low": row[3], "close": row[4], "volume": row[5]}
+            for row in rows
+        ]
+
+    try:
+        return await asyncio.to_thread(_fetch)
+    except Exception as exc:
+        raise MarketDataError(f"Crypto provider error: {exc}") from exc
+
+
+async def get_yahoo_ohlcv(symbol: str, period: str = "3mo", interval: str = "1h") -> list[dict[str, Any]]:
+    def _fetch() -> list[dict[str, Any]]:
+        ticker = yf.Ticker(symbol.upper())
+        frame = ticker.history(period=period, interval=interval, auto_adjust=False)
+        if frame.empty:
+            raise MarketDataError(f"No market data found for symbol: {symbol}")
+        result = []
+        for timestamp, row in frame.iterrows():
+            result.append({
+                "time": int(timestamp.timestamp() * 1000),
+                "open": float(row["Open"]),
+                "high": float(row["High"]),
+                "low": float(row["Low"]),
+                "close": float(row["Close"]),
+                "volume": float(row.get("Volume", 0) or 0),
+            })
+        return result
+
+    try:
+        return await asyncio.to_thread(_fetch)
+    except MarketDataError:
+        raise
+    except Exception as exc:
+        raise MarketDataError(f"Yahoo Finance provider error: {exc}") from exc
+
+
+async def get_ohlcv(market: str, symbol: str, timeframe: str = "1h") -> list[dict[str, Any]]:
+    market = market.lower()
+    if market == "crypto":
+        return await get_crypto_ohlcv(symbol, timeframe)
+    if market == "forex":
+        return await get_yahoo_ohlcv(symbol, period="1mo", interval="1h")
+    if market == "stocks":
+        return await get_yahoo_ohlcv(symbol, period="3mo", interval="1d")
+    raise MarketDataError("Market must be one of: crypto, forex, stocks")
