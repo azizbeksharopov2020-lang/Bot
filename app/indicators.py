@@ -82,6 +82,22 @@ def calculate_market_analysis(candles: list[dict[str, Any]]) -> dict[str, Any]:
     else:
         momentum_state = "RSI neytral diapazonda."
 
+    # Indicative risk levels from recent average candle range; no order is placed.
+    ranges = [float(c["high"]) - float(c["low"]) for c in candles[-14:] if c.get("high") is not None and c.get("low") is not None]
+    avg_range = sum(ranges) / len(ranges) if ranges else last * 0.005
+    risk_distance = max(avg_range * 1.5, last * 0.001)
+    if trend == "UPTREND":
+        entry_price, stop_loss = last, last - risk_distance
+        take_profit_1, take_profit_2 = last + risk_distance, last + risk_distance * 2
+        setup_strength = min(90, 50 + abs(score) * 10)
+    elif trend == "DOWNTREND":
+        entry_price, stop_loss = last, last + risk_distance
+        take_profit_1, take_profit_2 = last - risk_distance, last - risk_distance * 2
+        setup_strength = min(90, 50 + abs(score) * 10)
+    else:
+        entry_price = stop_loss = take_profit_1 = take_profit_2 = None
+        setup_strength = max(30, 50 + abs(score) * 5)
+
     return {
         "trend": trend,
         "outlook": outlook,
@@ -89,6 +105,12 @@ def calculate_market_analysis(candles: list[dict[str, Any]]) -> dict[str, Any]:
         "bearish_probability_estimate": bearish_probability,
         "probability_note": "Bu tarixiy indikatorlardan tuzilgan taxminiy ball, statistik jihatdan tasdiqlangan prognoz yoki kafolat emas.",
         "last_price": round(last, 8),
+        "signal_strength_estimate_percent": setup_strength,
+        "entry_price_estimate": round(entry_price, 8) if entry_price is not None else None,
+        "stop_loss_estimate": round(stop_loss, 8) if stop_loss is not None else None,
+        "take_profit_1_estimate": round(take_profit_1, 8) if take_profit_1 is not None else None,
+        "take_profit_2_estimate": round(take_profit_2, 8) if take_profit_2 is not None else None,
+        "risk_level_note": "Entry, SL va TP so'nggi 14 shamning o'rtacha diapazonidan hisoblangan taxminiy darajalar; buyurtma emas.",
         "sma_20": round(sma20, 8),
         "sma_50": round(sma50, 8),
         "rsi_14": round(rsi, 2),
