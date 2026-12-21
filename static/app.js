@@ -10,7 +10,42 @@ function connection(ok){$("connectionText").textContent=ok?"API server ulandi":"
 async function api(path){const r=await fetch(apiBase.replace(/\/$/,"")+path);const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail||"API xatosi");return data}
 function fillSymbols(){const items=selectedLists[market()]||[];$("symbol").innerHTML=items.map(x=>'<option value="'+x+'">'+x+'</option>').join("");}
 async function loadUniverse(){try{const data=await api("/markets");for(const key of ["crypto","forex","stocks"]){if(Array.isArray(data[key])&&data[key].length)selectedLists[key]=data[key];}fillSymbols();$("symbolCount").textContent=selectedLists[market()].length+" ta instrument mavjud";}catch(e){fillSymbols();$("symbolCount").textContent="Standart instrumentlar ro‘yxati";}}
-function drawChart(candles){$("chartEmpty").style.display="none";if(chart)chart.destroy();chart=new Chart($("priceChart").getContext("2d"),{type:"line",data:{labels:candles.map(c=>new Date(c.time).toLocaleString()),datasets:[{data:candles.map(c=>Number(c.close)),borderColor:"#6c9bff",backgroundColor:"rgba(91,140,255,.12)",fill:true,tension:.25,pointRadius:0,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:"#74849d",maxTicksLimit:6},grid:{display:false}},y:{ticks:{color:"#74849d"},grid:{color:"rgba(120,145,180,.12)"}}}}});}
+function drawChart(candles){
+  $("chartEmpty").style.display="none";
+  if(chart){chart.remove();chart=null;}
+  const container=$("priceChart");
+  const toSeconds=value=>{
+    if(typeof value==="number") return value>1e12?Math.floor(value/1000):Math.floor(value);
+    const parsed=Date.parse(value);
+    return Number.isFinite(parsed)?Math.floor(parsed/1000):null;
+  };
+  const data=(candles||[]).map(c=>({
+    time:toSeconds(c.time),
+    open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)
+  })).filter(c=>c.time!==null&&[c.open,c.high,c.low,c.close].every(Number.isFinite))
+    .sort((a,b)=>a.time-b.time);
+  if(!data.length) throw new Error("Shamchali grafik uchun OHLC ma’lumotlari topilmadi.");
+  chart=LightweightCharts.createChart(container,{
+    width:container.clientWidth,height:container.clientHeight,
+    layout:{background:{type:"solid",color:"#101a2b"},textColor:"#8190a8"},
+    grid:{vertLines:{color:"rgba(120,145,180,.08)"},horzLines:{color:"rgba(120,145,180,.12)"}},
+    rightPriceScale:{borderColor:"#293b55"},
+    timeScale:{borderColor:"#293b55",timeVisible:true,secondsVisible:false},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Normal}
+  });
+  const series=chart.addCandlestickSeries({
+    upColor:"#30d69a",downColor:"#ff7185",
+    borderUpColor:"#30d69a",borderDownColor:"#ff7185",
+    wickUpColor:"#30d69a",wickDownColor:"#ff7185"
+  });
+  series.setData(data);
+  chart.timeScale().fitContent();
+  if(window.ResizeObserver){
+    const observer=new ResizeObserver(()=>{if(chart)chart.applyOptions({width:container.clientWidth,height:container.clientHeight});});
+    observer.observe(container);
+    chart._resizeObserver=observer;
+  }
+}
 function renderAnalysis(a){const up=a.trend==="UPTREND";const down=a.trend==="DOWNTREND";const label=up?"BUY":down?"SELL":"WAIT";$("signalResult").textContent=label;$("signalResult").style.color=up?"#30d69a":down?"#ff7185":"#e3c27d";$("signalStatus").textContent=label;$("signalExplanation").textContent=label==="WAIT"?"Aniq yo‘nalish yo‘q.":"";$("rsiValue").textContent=a.rsi_14;$("smaFast").textContent=a.sma_20;$("smaSlow").textContent=a.sma_50;}
 function renderWarning(w){const up=w.status==="WATCH_UP",down=w.status==="WATCH_DOWN";const label=up?"BUY":down?"SELL":"WAIT";const fmt=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:8});$("warningResult").textContent=label;$("warningResult").style.color=up?"#30d69a":down?"#ff7185":"#e3c27d";$("warningDetails").textContent=label==="WAIT"?"Hozircha aniq yo‘nalish yo‘q; narx diapazoni ikki tomonga hisoblandi.":(up?"Ko‘tarilish ehtimoli bor. ":"Tushish ehtimoli bor. ")+"Bu kafolat emas.";$("forecast5m").textContent="±"+Number(w.estimated_change_5m_percent||0).toFixed(4)+"%";$("forecast15m").textContent="±"+Number(w.estimated_change_15m_percent||0).toFixed(4)+"%";$("forecastRange").textContent=fmt(w.estimated_price_low_15m)+" – "+fmt(w.estimated_price_high_15m);$("forecastConfidence").textContent=Number(w.confidence_estimate_percent||50)+"% (taxminiy)";$("warningNote").textContent=w.warning||"Taxminiy hisob, kafolat emas.";}
 async function analyze(){const btn=$("analyzeBtn");btn.disabled=true;message("Tanlangan instrument tahlil qilinmoqda…");$("warningResult").textContent="TAHLIL KUTILMOQDA";try{const m=encodeURIComponent(market()),s=encodeURIComponent(symbol()),tf=encodeURIComponent(timeframe());const [q,a,w]=await Promise.all([api("/quote/"+m+"/"+s+"?timeframe="+tf),api("/analysis/"+m+"/"+s+"?timeframe="+tf),api("/early-warning/"+m+"/"+s)]);$("lastPrice").textContent=Number(q.latest.close).toLocaleString("en-US",{maximumFractionDigits:8});$("priceCaption").textContent=symbol()+" · "+market().toUpperCase();drawChart(q.candles||[]);renderAnalysis(a);renderWarning(w);connection(true);message("Tahlil yangilandi: "+new Date().toLocaleTimeString());}catch(e){connection(false);message(e.message,true);$("chartEmpty").style.display="grid";$("chartEmpty").textContent=e.message;$("signalResult").textContent="TAHLIL MAVJUD EMAS";$("warningResult").textContent="MA’LUMOT TOPILMADI";}finally{btn.disabled=false;}}
