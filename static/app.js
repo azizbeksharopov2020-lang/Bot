@@ -162,3 +162,33 @@ $("localDate").textContent = new Date().toLocaleDateString("uz-UZ",{day:"numeric
 refreshSymbolOptions();
 updatePortfolio();
 api("/health").then(()=>setConnection(true)).catch(()=>setConnection(false));
+
+async function runMarketScan() {
+  const button = $("scanBtn");
+  const status = $("scanStatus");
+  const resultsBox = $("scanResults");
+  button.disabled = true;
+  status.textContent = "Barcha tanlangan instrumentlar tekshirilmoqda. Bu biroz vaqt olishi mumkin...";
+  resultsBox.innerHTML = "";
+  try {
+    const scope = encodeURIComponent($("scanMarket").value);
+    const result = await api("/scan?market=" + scope);
+    status.textContent = "Tekshirildi: " + result.symbols_checked + "/" + result.symbols_requested +
+      " · Signallar: " + result.alerts_count + " · Ma'lumot yo'q: " + result.unavailable;
+    if (!result.alerts || result.alerts.length === 0) {
+      resultsBox.innerHTML = '<div class="empty-row">Hozircha kuchli erta ogohlantirish signali topilmadi.</div>';
+    } else {
+      resultsBox.innerHTML = result.alerts.map(item => {
+        const up = item.status === "WATCH_UP";
+        const reasons = (item.reasons || []).join(", ");
+        return '<div class="scan-row"><div><b>' + item.symbol + '</b><small>' + item.market.toUpperCase() + ' · kuch ' + item.setup_strength + '</small></div><strong class="' + (up ? 'scan-up' : 'scan-down') + '">' + item.direction + '</strong><small>' + reasons + '</small></div>';
+      }).join("");
+    }
+    status.title = result.scan_note || "";
+  } catch (error) {
+    status.textContent = "Skanerlash xatosi: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+$("scanBtn").addEventListener("click", runMarketScan);
