@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <title>NovaTrade | Trading Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">N</span><span>NOVATRADE<small>INTELLIGENCE TERMINAL</small></span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <a class="nav-item active" href="#"><span>◫</span> Dashboard</a>
+      <a class="nav-item" href="#markets"><span>⌁</span> Bozorlar</a>
+      <a class="nav-item" href="#signals"><span>✳</span> AI signallari</a>
+      <a class="nav-item" href="#paper"><span>▣</span> Demo savdo</a>
+      <div class="sidebar-bottom"><div class="connection-dot"></div><span id="connectionText">Server tekshirilmoqda</span><button id="settingsBtn" class="settings-btn" title="API sozlamalari">⚙</button></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">BOZOR TAHLILI / TERMINAL</div><h1>Trading dashboard</h1></div>
+        <div class="top-actions"><span class="market-status"><i></i> DEMO MODE</span><button class="avatar">UT</button></div>
+      </header>
+
+      <section class="welcome-row">
+        <div><h2>Bozorni kuzating. <em>Ongli qaror qiling.</em></h2><p>Kripto, Forex va aksiyalar uchun yagona tahlil paneli.</p></div>
+        <div class="date-chip" id="localDate">LIVE MARKET DATA</div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card"><div class="stat-top"><span>DEMO BALANS</span><b class="stat-icon">◈</b></div><strong id="balance">$10,000.00</strong><small>Virtual mablag‘ · real pul emas</small></article>
+        <article class="stat-card"><div class="stat-top"><span>OCHIQ POZITSIYALAR</span><b class="stat-icon">⌁</b></div><strong id="openPositions">0</strong><small>Demo portfel</small></article>
+        <article class="stat-card"><div class="stat-top"><span>BUGUNGI DEMO P/L</span><b class="stat-icon">↗</b></div><strong id="pnl">$0.00</strong><small>Yopilgan demo savdolar natijasi</small></article>
+        <article class="stat-card"><div class="stat-top"><span>AI SIGNAL HOLATI</span><b class="stat-icon">✳</b></div><strong class="status-text" id="signalStatus">Kutilmoqda</strong><small>Indikatorlar asosida</small></article>
+      </section>
+
+      <section class="content-grid" id="markets">
+        <article class="panel chart-panel">
+          <div class="panel-heading"><div><div class="eyebrow">MARKET OVERVIEW</div><h3>Aktiv narxi</h3></div><span class="live-tag"><i></i> DATA</span></div>
+          <div class="chart-controls">
+            <select id="market"><option value="crypto">Kripto</option><option value="forex">Forex</option><option value="stocks">Aksiyalar</option></select>
+            <select id="symbol"><option>BTC/USDT</option><option>ETH/USDT</option></select>
+            <select id="timeframe"><option value="1h">1 soat</option><option value="4h">4 soat</option><option value="1d">1 kun</option></select>
+            <button class="primary-btn" id="loadBtn">Yangilash ↗</button>
+          </div>
+          <div class="price-line"><strong id="lastPrice">—</strong><span id="priceCaption">API ma’lumoti kutilmoqda</span></div>
+          <div class="chart-wrap"><canvas id="priceChart"></canvas><div id="chartEmpty" class="chart-empty">Bozor ma’lumotlarini yuklash uchun API server manzilini sozlang.</div></div>
+          <div id="apiMessage" class="api-message">API server hali sozlanmagan bo‘lishi mumkin.</div>
+        </article>
+
+        <article class="panel signal-panel" id="signals">
+          <div class="panel-heading"><div><div class="eyebrow">AI / TECHNICAL ENGINE</div><h3>Tahlil signali</h3></div><span class="spark">✳</span></div>
+          <div class="signal-orb"><span>BOT</span></div>
+          <div class="signal-result" id="signalResult">SIGNAL KUTILMOQDA</div>
+          <p class="signal-desc" id="signalExplanation">Aktiv tanlang va bozor ma’lumotlarini yuklang. Hozircha AI emas, texnik indikatorlar ishlatiladi.</p>
+          <div class="indicator-list">
+            <div><span>RSI (14)</span><b id="rsiValue">—</b></div>
+            <div><span>SMA (9)</span><b id="smaFast">—</b></div>
+            <div><span>SMA (21)</span><b id="smaSlow">—</b></div>
+          </div>
+          <button class="outline-btn" id="signalBtn">Signalni hisoblash</button>
+        </article>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel" id="paper">
+          <div class="panel-heading"><div><div class="eyebrow">PAPER TRADING</div><h3>Demo savdo</h3></div><span class="demo-pill">VIRTUAL</span></div>
+          <p class="muted">Bu bo‘lim faqat o‘quv/demo rejimi. Buyurtmalar birja hisobiga yuborilmaydi.</p>
+          <div class="trade-form">
+            <label>Aktiv miqdori (USD)<input id="tradeAmount" type="number" min="1" max="10000" value="100" step="1"></label>
+            <label>Joriy narx<input id="tradePrice" type="text" value="Narx yuklanmagan" readonly></label>
+          </div>
+          <div class="trade-actions"><button id="buyBtn" class="buy-btn" disabled>Demo BUY</button><button id="sellBtn" class="sell-btn" disabled>Demo SELL</button></div>
+          <div id="tradeMessage" class="api-message">Avval bozor narxini yuklang.</div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h3>Demo pozitsiyalar</h3></div><button id="resetBtn" class="text-btn">Qayta boshlash</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Aktiv</th><th>Yo‘nalish</th><th>Qiymat</th><th>Holat</th></tr></thead><tbody id="positionsBody"><tr><td colspan="4" class="empty-row">Hozircha demo pozitsiya yo‘q.</td></tr></tbody></table></div>
+        </article>
+      </section>
+      <footer>NovaTrade · Trading Bot · Demo va tahlil muhiti <span>Moliyaviy tavsiya emas. Bozor signallari xato bo‘lishi mumkin.</span></footer>
+    </main>
+  </div>
+  <dialog id="settingsDialog"><form method="dialog" class="settings-form"><div class="panel-heading"><h3>API sozlamalari</h3><button class="text-btn">✕</button></div><p class="muted">FastAPI serveringiz manzilini kiriting. Masalan: http://127.0.0.1:8000</p><label>Backend API URL<input id="apiUrl" type="url" placeholder="http://127.0.0.1:8000"></label><button id="saveSettings" class="primary-btn" value="save">Saqlash</button></form></dialog>
+  <script src="static/app.js"></script>
+</body>
+</html>
