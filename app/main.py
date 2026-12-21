@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.indicators import calculate_early_warning, calculate_market_analysis
 from app.market_data import MarketDataError, get_market_universe, get_ohlcv
 
 load_dotenv()
 APP_NAME = os.getenv("APP_NAME", "Trading Bot")
+BASE_DIR = Path(__file__).resolve().parent.parent
+
 app = FastAPI(
     title=APP_NAME,
     description="Single-selected-instrument market analysis and early-warning alerts; no trading.",
@@ -17,16 +22,12 @@ app = FastAPI(
 )
 
 
-@app.get("/")
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+
+@app.get("/", include_in_schema=False)
 async def home():
-    return {
-        "name": APP_NAME,
-        "status": "running",
-        "markets": ["crypto", "forex", "stocks"],
-        "analysis_only": True,
-        "trading_enabled": False,
-        "docs": "/docs",
-    }
+    return FileResponse(BASE_DIR / "index.html")
 
 
 @app.get("/health")
