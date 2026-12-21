@@ -56,8 +56,14 @@ async def get_ohlcv(market: str, symbol: str, timeframe: str = "1h") -> list[dic
     market = market.lower()
     if market == "crypto":
         return await get_crypto_ohlcv(symbol, timeframe)
-    if market == "forex":
-        return await get_yahoo_ohlcv(symbol, period="1mo", interval="1h")
-    if market == "stocks":
-        return await get_yahoo_ohlcv(symbol, period="3mo", interval="1d")
+    if market in ("forex", "stocks"):
+        if timeframe not in ("1m", "5m", "15m", "30m", "1h", "1d"):
+            raise MarketDataError("Unsupported timeframe.")
+        if timeframe in ("1m", "5m"):
+            period = "5d"
+        elif timeframe in ("15m", "30m", "1h"):
+            period = "1mo" if market == "forex" else "3mo"
+        else:
+            period = "1mo" if market == "forex" else "3mo"
+        return await get_yahoo_ohlcv(symbol, period=period, interval=timeframe)
     raise MarketDataError("Market must be one of: crypto, forex, stocks")
