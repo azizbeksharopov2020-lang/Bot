@@ -6,12 +6,11 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 
-from app.indicators import calculate_early_warning, calculate_market_analysis, calculate_signal
+from app.indicators import calculate_early_warning, calculate_market_analysis
 from app.market_data import MarketDataError, get_market_universe, get_ohlcv
 
 load_dotenv()
 APP_NAME = os.getenv("APP_NAME", "Trading Bot")
-logger = logging.getLogger("trading_bot")
 app = FastAPI(
     title=APP_NAME,
     description="Single-selected-instrument market analysis and early-warning alerts; no trading.",
@@ -33,7 +32,7 @@ async def home():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "telegram_alerts_configured": telegram_is_configured()}
+    return {"status": "ok", "analysis_only": True, "trading_enabled": False}
 
 
 @app.get("/markets")
@@ -43,7 +42,7 @@ async def markets():
 
 @app.get("/universe")
 async def universe():
-    """Return the current broad symbol universe available to the scanner."""
+    """Return instrument choices; analysis runs only for the symbol selected by the user."""
     return await get_market_universe()
 
 
