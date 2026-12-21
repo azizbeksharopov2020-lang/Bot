@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 
 from app.indicators import calculate_early_warning, calculate_market_analysis, calculate_signal
-from app.market_data import MarketDataError, get_ohlcv
+from app.market_data import MarketDataError, get_market_universe, get_ohlcv
 
 load_dotenv()
 APP_NAME = os.getenv("APP_NAME", "Trading Bot")
@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=APP_NAME,
     description="Multi-market scanner with technical analysis, early-warning alerts and paper trading.",
-    version="0.3.0",
+    version="0.4.0",
     lifespan=lifespan,
 )
 
@@ -39,10 +39,13 @@ async def health():
 
 @app.get("/markets")
 async def markets():
-    return {"crypto_examples": ["BTC/USDT", "ETH/USDT"],
-            "forex_examples": ["EURUSD=X", "GBPUSD=X", "USDJPY=X"],
-            "stocks_examples": ["AAPL", "MSFT", "NVDA"],
-            "supported_markets": ["crypto", "forex", "stocks"]}
+    return await get_market_universe()
+
+
+@app.get("/universe")
+async def universe():
+    """Return the current broad symbol universe available to the scanner."""
+    return await get_market_universe()
 
 
 @app.get("/quote/{market}/{symbol:path}")
