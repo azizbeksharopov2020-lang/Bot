@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Query
 
 from app.indicators import calculate_early_warning, calculate_market_analysis, calculate_signal
 from app.market_data import MarketDataError, get_market_universe, get_ohlcv
+from app.scanner import scan_market_universe
 
 load_dotenv()
 APP_NAME = os.getenv("APP_NAME", "Trading Bot")
@@ -94,3 +95,12 @@ async def early_warning(market: str, symbol: str):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/scan")
+async def scan(market: str = Query("all", description="all, crypto, forex yoki stocks")):
+    """Scan available markets for early-warning setups; does not place orders."""
+    try:
+        return await scan_market_universe(market.lower())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
