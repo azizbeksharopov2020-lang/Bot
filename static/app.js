@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-let apiBase = localStorage.getItem("novatrade_api") || "http://127.0.0.1:8000";
+let apiBase = localStorage.getItem("novatrade_api") || window.location.origin;
 let chart = null;
 let selectedLists = {crypto:["BTC/USDT","ETH/USDT"],forex:["EURUSD=X","GBPUSD=X"],stocks:["AAPL","MSFT","NVDA"]};
 function market(){return $("market").value}
