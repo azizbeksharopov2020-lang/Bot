@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 
-from app.indicators import calculate_market_analysis, calculate_signal
+from app.indicators import calculate_early_warning, calculate_market_analysis, calculate_signal
 from app.market_data import MarketDataError, get_ohlcv
 
 load_dotenv()
@@ -20,22 +20,16 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=APP_NAME,
-    description="Crypto, Forex and stock market scanner with educational technical analysis and paper trading.",
-    version="0.2.0",
+    description="Multi-market scanner with technical analysis, early-warning alerts and paper trading.",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
 
 @app.get("/")
 async def home():
-    return {
-        "name": APP_NAME,
-        "status": "running",
-        "markets": ["crypto", "forex", "stocks"],
-        "paper_trading": True,
-        "real_trading_enabled": False,
-        "docs": "/docs",
-    }
+    return {"name": APP_NAME, "status": "running", "markets": ["crypto", "forex", "stocks"],
+            "paper_trading": True, "real_trading_enabled": False, "docs": "/docs"}
 
 
 @app.get("/health")
@@ -45,12 +39,10 @@ async def health():
 
 @app.get("/markets")
 async def markets():
-    return {
-        "crypto_examples": ["BTC/USDT", "ETH/USDT"],
-        "forex_examples": ["EURUSD=X", "GBPUSD=X", "USDJPY=X"],
-        "stocks_examples": ["AAPL", "MSFT", "NVDA"],
-        "supported_markets": ["crypto", "forex", "stocks"],
-    }
+    return {"crypto_examples": ["BTC/USDT", "ETH/USDT"],
+            "forex_examples": ["EURUSD=X", "GBPUSD=X", "USDJPY=X"],
+            "stocks_examples": ["AAPL", "MSFT", "NVDA"],
+            "supported_markets": ["crypto", "forex", "stocks"]}
 
 
 @app.get("/quote/{market}/{symbol:path}")
@@ -59,7 +51,8 @@ async def quote(market: str, symbol: str, timeframe: str = Query("1h")):
         candles = await get_ohlcv(market, symbol, timeframe)
         if not candles:
             raise MarketDataError("Provider returned no candles.")
-        return {"market": market, "symbol": symbol, "timeframe": timeframe, "latest": candles[-1], "candles": candles[-100:]}
+        return {"market": market, "symbol": symbol, "timeframe": timeframe,
+                "latest": candles[-1], "candles": candles[-100:]}
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -68,8 +61,8 @@ async def quote(market: str, symbol: str, timeframe: str = Query("1h")):
 async def signal(market: str, symbol: str, timeframe: str = Query("1h")):
     try:
         candles = await get_ohlcv(market, symbol, timeframe)
-        result = calculate_signal(candles)
-        return {"market": market, "symbol": symbol, "timeframe": timeframe, **result, "mode": "paper"}
+        return {"market": market, "symbol": symbol, "timeframe": timeframe,
+                **calculate_signal(candles), "mode": "paper"}
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
@@ -78,11 +71,22 @@ async def signal(market: str, symbol: str, timeframe: str = Query("1h")):
 
 @app.get("/analysis/{market}/{symbol:path}")
 async def analysis(market: str, symbol: str, timeframe: str = Query("1h")):
-    """Indicator-based trend, momentum and support/resistance estimate."""
     try:
         candles = await get_ohlcv(market, symbol, timeframe)
-        result = calculate_market_analysis(candles)
-        return {"market": market, "symbol": symbol, "timeframe": timeframe, **result}
+        return {"market": market, "symbol": symbol, "timeframe": timeframe,
+                **calculate_market_analysis(candles)}
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/early-warning/{market}/{symbol:path}")
+async def early_warning(market: str, symbol: str):
+    """Check 1-minute candles for early signs of a possible move in the next 5-15 minutes."""
+    try:
+        candles = await get_ohlcv(market, symbol, "1m")
+        return {"market": market, "symbol": symbol, **calculate_early_warning(candles)}
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
