@@ -175,16 +175,44 @@ def calculate_early_warning(candles: list[dict[str, Any]]) -> dict[str, Any]:
         score = max(up_score, down_score)
         reasons = ["Kuchli va bir-biriga mos keladigan belgilar yetarli emas."]
 
+    # Estimate a range from recent 1-minute volatility; this is a scenario range,
+    # not a statistically validated price forecast.
+    one_minute_returns = [
+        abs((closes[i] / closes[i - 1] - 1) * 100)
+        for i in range(max(1, len(closes) - 15), len(closes))
+        if closes[i - 1] > 0
+    ]
+    avg_abs_return = sum(one_minute_returns) / len(one_minute_returns) if one_minute_returns else 0.0
+    move_5m = avg_abs_return * (5 ** 0.5) * 0.8
+    move_15m = avg_abs_return * (15 ** 0.5) * 0.8
+
+    if status == "WATCH_UP":
+        forecast_low = last
+        forecast_high = last * (1 + move_15m / 100)
+    elif status == "WATCH_DOWN":
+        forecast_low = last * (1 - move_15m / 100)
+        forecast_high = last
+    else:
+        forecast_low = last * (1 - move_15m / 100)
+        forecast_high = last * (1 + move_15m / 100)
+
+    confidence = min(80, 50 + score * 6) if status != "NO_SETUP" else 50
     return {
         "status": status,
         "direction": direction,
         "setup_strength": f"{score}/5",
         "last_price": round(last, 8),
+        "estimated_change_5m_percent": round(move_5m, 4),
+        "estimated_change_15m_percent": round(move_15m, 4),
+        "estimated_price_low_15m": round(forecast_low, 8),
+        "estimated_price_high_15m": round(forecast_high, 8),
+        "confidence_estimate_percent": confidence,
+        "forecast_method": "So'nggi 15 ta 1 daqiqalik shamning o'rtacha mutlaq narx o'zgarishidan olingan taxminiy diapazon.",
         "rsi_14": round(rsi, 2),
         "volume_ratio": round(volume_ratio, 2),
         "short_momentum_percent": round(short_return, 4),
         "reasons": reasons,
         "monitoring_timeframe": "1m",
-        "watch_window": "Keyingi 5-15 daqiqa uchun kuzatuv; vaqt yoki yo'nalish kafolatlanmaydi.",
-        "warning": "Bu indikatorlarga asoslangan erta ogohlantirish. Narx harakati oldindan aniq bilinmaydi; yolg'on signallar bo'lishi mumkin.",
+        "watch_window": "5 va 15 daqiqalik taxminiy diapazon; vaqt yoki yo'nalish kafolatlanmaydi.",
+        "warning": "Bu indikator va yaqin tarixiy tebranishlarga asoslangan taxmin. Statistik kafolat yoki moliyaviy maslahat emas; haqiqiy narx diapazondan tashqariga chiqishi mumkin.",
     }
