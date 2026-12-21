@@ -58,8 +58,8 @@ async def get_market_universe() -> dict[str, Any]:
         "crypto": crypto,
         "forex": FOREX_SYMBOLS,
         "stocks": STOCK_SYMBOLS,
-        "gold": ["XAUUSD=X"],
-        "counts": {"crypto": len(crypto), "forex": len(FOREX_SYMBOLS), "stocks": len(STOCK_SYMBOLS), "gold": 1},
+        "gold": ["XAUUSD=X", "GC=F"],
+        "counts": {"crypto": len(crypto), "forex": len(FOREX_SYMBOLS), "stocks": len(STOCK_SYMBOLS), "gold": 2},
         "provider_note": "Ro'yxat ma'lumot provayderlari qamroviga bog'liq. Forex va aksiyalar ro'yxati kengaytiriladigan kuzatuv to'plamidir.",
         "crypto_provider_warning": crypto_error,
     }
@@ -112,7 +112,7 @@ async def get_ohlcv(market: str, symbol: str, timeframe: str = "1h") -> list[dic
         return await get_crypto_ohlcv(symbol, timeframe)
     if market == "gold":
         if symbol.upper() not in ("XAUUSD=X", "GC=F"):
-            raise MarketDataError("Gold symbol must be XAUUSD=X.")
+            raise MarketDataError("Gold symbol must be XAUUSD=X or GC=F.")
         if timeframe not in ("1m", "5m", "15m", "30m", "1h", "1d"):
             raise MarketDataError("Unsupported timeframe.")
         period = "5d" if timeframe in ("1m", "5m") else "1mo"
