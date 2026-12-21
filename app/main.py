@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import os
 
 from dotenv import load_dotenv
@@ -56,18 +55,6 @@ async def quote(market: str, symbol: str, timeframe: str = Query("1h")):
                 "latest": candles[-1], "candles": candles[-100:]}
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-
-@app.get("/signal/{market}/{symbol:path}")
-async def signal(market: str, symbol: str, timeframe: str = Query("1h")):
-    try:
-        candles = await get_ohlcv(market, symbol, timeframe)
-        return {"market": market, "symbol": symbol, "timeframe": timeframe,
-                **calculate_signal(candles), "mode": "paper"}
-    except MarketDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/analysis/{market}/{symbol:path}")
