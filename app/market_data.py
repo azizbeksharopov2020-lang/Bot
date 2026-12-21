@@ -11,6 +11,59 @@ class MarketDataError(Exception):
     """Raised when a market-data provider cannot return usable data."""
 
 
+FOREX_SYMBOLS = [
+    "EURUSD=X", "GBPUSD=X", "USDJPY=X", "GBPJPY=X", "USDCHF=X",
+    "USDCAD=X", "AUDUSD=X", "NZDUSD=X", "EURGBP=X", "EURJPY=X",
+    "EURCHF=X", "EURCAD=X", "EURAUD=X", "EURNZD=X", "GBPCHF=X",
+    "GBPCAD=X", "GBPAUD=X", "GBPNZD=X", "AUDJPY=X", "AUDCAD=X",
+    "AUDCHF=X", "AUDNZD=X", "CADJPY=X", "CADCHF=X", "CHFJPY=X",
+    "NZDJPY=X", "NZDCAD=X", "NZDCHF=X", "USDSGD=X", "USDHKD=X",
+    "USDMXN=X", "USDZAR=X", "USDTRY=X", "USDSEK=X", "USDNOK=X",
+    "USDDKK=X", "USDPLN=X", "USDHUF=X", "USDCZK=X", "USDINR=X",
+    "USDCNH=X"
+]
+
+STOCK_SYMBOLS = [
+    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "BRK-B", "LLY",
+    "AVGO", "JPM", "V", "XOM", "TSLA", "UNH", "WMT", "MA", "COST",
+    "PG", "JNJ", "HD", "ORCL", "ABBV", "BAC", "KO", "NFLX", "CRM",
+    "CVX", "MRK", "AMD", "PEP", "ADBE", "TMO", "LIN", "ACN", "MCD",
+    "CSCO", "ABT", "WFC", "DHR", "QCOM", "INTU", "TXN", "PM", "IBM",
+    "GE", "CAT", "AMAT", "DIS", "NOW", "UBER", "PFE", "GS", "ISRG",
+    "SPGI", "RTX", "LOW", "NEE", "BKNG", "COP", "HON", "UNP", "BA",
+    "PLTR", "SHOP", "ARM", "MU", "PANW", "SNPS", "KLAC", "INTC",
+    "T", "VZ", "NKE", "UPS", "DE", "MDLZ", "C", "AXP", "BLK"
+]
+
+
+async def get_market_universe() -> dict[str, Any]:
+    """Return a broad discoverable market list; availability depends on providers."""
+    def _crypto_symbols() -> list[str]:
+        exchange = ccxt.binance({"enableRateLimit": True})
+        markets = exchange.load_markets()
+        symbols = []
+        for symbol, market in markets.items():
+            if market.get("active") and market.get("spot") and market.get("quote") == "USDT":
+                symbols.append(symbol)
+        return sorted(set(symbols))
+
+    try:
+        crypto = await asyncio.to_thread(_crypto_symbols)
+        crypto_error = None
+    except Exception as exc:
+        crypto = ["BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT", "XRP/USDT"]
+        crypto_error = str(exc)
+
+    return {
+        "crypto": crypto,
+        "forex": FOREX_SYMBOLS,
+        "stocks": STOCK_SYMBOLS,
+        "counts": {"crypto": len(crypto), "forex": len(FOREX_SYMBOLS), "stocks": len(STOCK_SYMBOLS)},
+        "provider_note": "Ro'yxat ma'lumot provayderlari qamroviga bog'liq. Forex va aksiyalar ro'yxati kengaytiriladigan kuzatuv to'plamidir.",
+        "crypto_provider_warning": crypto_error,
+    }
+
+
 async def get_crypto_ohlcv(symbol: str, timeframe: str = "1h", limit: int = 100) -> list[dict[str, Any]]:
     def _fetch() -> list[dict[str, Any]]:
         exchange = ccxt.binance({"enableRateLimit": True})
