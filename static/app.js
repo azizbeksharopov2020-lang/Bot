@@ -1,14 +1,14 @@
 const $ = (id) => document.getElementById(id);
 let apiBase = localStorage.getItem("novatrade_api") || window.location.origin;
 let chart = null;
-let selectedLists = {crypto:["BTC/USDT","ETH/USDT"],forex:["EURUSD=X","GBPUSD=X"],stocks:["AAPL","MSFT","NVDA"],gold:["XAUUSD=X"]};
+let selectedLists = {crypto:["BTC/USDT","ETH/USDT"],forex:["EURUSD=X","GBPUSD=X"],stocks:["AAPL","MSFT","NVDA"],gold:["XAUUSD=X","GC=F"]};
 function market(){return $("market").value}
 function symbol(){return $("symbol").value}
 function timeframe(){return $("timeframe").value}
 function message(text,error=false){$("apiMessage").textContent=text;$("apiMessage").style.color=error?"#ff8798":"#8394ad"}
 function connection(ok){$("connectionText").textContent=ok?"API server ulandi":"API server ulanmagan";document.querySelector(".connection-dot").style.background=ok?"#30d69a":"#e3aa52"}
 async function api(path){const r=await fetch(apiBase.replace(/\/$/,"")+path);const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail||"API xatosi");return data}
-function fillSymbols(){const items=selectedLists[market()]||[];$("symbol").innerHTML=items.map(x=>'<option value="'+x+'">'+(x==="XAUUSD=X"?"Oltin — XAU/USD":x)+'</option>').join("");}
+function fillSymbols(){const items=selectedLists[market()]||[];$("symbol").innerHTML=items.map(x=>'<option value="'+x+'">'+(x==="XAUUSD=X"?"Oltin — XAU/USD (Forex)":x==="GC=F"?"Oltin — GC (COMEX fyuchers)":x)+'</option>').join("");}
 async function loadUniverse(){try{const data=await api("/markets");for(const key of ["crypto","forex","stocks","gold"]){if(Array.isArray(data[key])&&data[key].length)selectedLists[key]=data[key];}fillSymbols();$("symbolCount").textContent=selectedLists[market()].length+" ta instrument mavjud";}catch(e){fillSymbols();$("symbolCount").textContent="Standart instrumentlar ro‘yxati";}}
 function drawChart(candles,trend="SIDEWAYS"){
   $("chartEmpty").style.display="none";
