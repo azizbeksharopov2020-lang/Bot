@@ -92,10 +92,20 @@ async function loadMarket() {
 }
 async function loadSignal() {
   try {
-    const signal = await api(`/signal/${encodeURIComponent(selectedMarket())}/${encodeURIComponent(selectedSymbol())}`);
+    const market = encodeURIComponent(selectedMarket());
+    const symbol = encodeURIComponent(selectedSymbol());
+    const timeframe = encodeURIComponent(selectedTimeframe());
+    const [signal, analysis] = await Promise.all([
+      api(`/signal/${market}/${symbol}?timeframe=${timeframe}`),
+      api(`/analysis/${market}/${symbol}?timeframe=${timeframe}`)
+    ]);
     showSignal(signal);
+    const trendLabel = analysis.trend === "UPTREND" ? "O'SISH TRENDI" : analysis.trend === "DOWNTREND" ? "PASAYISH TRENDI" : "YONLAMA / NOANIQ";
+    $("signalExplanation").textContent =
+      `${trendLabel}. O'sish ehtimoli bo'yicha indikator bahosi: ${analysis.bullish_probability_estimate}%, pasayish: ${analysis.bearish_probability_estimate}%. ${analysis.momentum_note} Qo'llab-quvvatlash: ${analysis.support_20_candles}; qarshilik: ${analysis.resistance_20_candles}. Bu aniq prognoz emas.`;
+    $("signalStatus").textContent = trendLabel;
   } catch (error) {
-    $("signalResult").textContent = "SIGNAL MAVJUD EMAS";
+    $("signalResult").textContent = "TAHLIL MAVJUD EMAS";
     $("signalExplanation").textContent = error.message;
     $("signalStatus").textContent = "Xatolik";
   }
