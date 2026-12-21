@@ -99,3 +99,92 @@ def calculate_market_analysis(candles: list[dict[str, Any]]) -> dict[str, Any]:
         "candle_count": len(closes),
         "disclaimer": "Bozor qachon o'sishini aniq aytib bo'lmaydi. Bu faqat texnik tahlil.",
     }
+
+
+def calculate_early_warning(candles: list[dict[str, Any]]) -> dict[str, Any]:
+    """Heuristic early-warning setup detector; not a price prediction."""
+    usable = [c for c in candles if c.get("close") is not None]
+    if len(usable) < 30:
+        raise ValueError("Erta ogohlantirish uchun kamida 30 ta 1 daqiqalik sham kerak.")
+
+    closes = [float(c["close"]) for c in usable]
+    highs = [float(c.get("high", c["close"])) for c in usable]
+    lows = [float(c.get("low", c["close"])) for c in usable]
+    volumes = [float(c.get("volume") or 0) for c in usable]
+    last = closes[-1]
+    prior_closes = closes[-6:-1]
+    short_return = ((last / closes[-4]) - 1) * 100 if closes[-4] else 0.0
+    baseline_volume = sum(volumes[-21:-1]) / 20
+    volume_ratio = volumes[-1] / baseline_volume if baseline_volume > 0 else 0.0
+    recent_range = max(highs[-20:-1]) - min(lows[-20:-1])
+    range_position = ((last - min(lows[-20:-1])) / recent_range) if recent_range > 0 else 0.5
+    rsi = _rsi(closes)
+    fast = _sma(closes, 5)
+    slow = _sma(closes, 20)
+
+    up_score = 0
+    down_score = 0
+    reasons_up: list[str] = []
+    reasons_down: list[str] = []
+
+    if fast > slow and last > fast:
+        up_score += 1
+        reasons_up.append("qisqa trend yuqoriga")
+    if fast < slow and last < fast:
+        down_score += 1
+        reasons_down.append("qisqa trend pastga")
+    if short_return > 0.08:
+        up_score += 1
+        reasons_up.append("so'nggi daqiqalarda ijobiy momentum")
+    elif short_return < -0.08:
+        down_score += 1
+        reasons_down.append("so'nggi daqiqalarda salbiy momentum")
+    if volume_ratio >= 1.5:
+        if last >= usable[-1].get("open", last):
+            up_score += 1
+            reasons_up.append("savdo hajmi odatdagidan yuqori va sham ijobiy")
+        else:
+            down_score += 1
+            reasons_down.append("savdo hajmi odatdagidan yuqori va sham salbiy")
+    if range_position >= 0.85:
+        up_score += 1
+        reasons_up.append("narx yaqin oraliq yuqorisiga yaqin")
+    elif range_position <= 0.15:
+        down_score += 1
+        reasons_down.append("narx yaqin oraliq pastiga yaqin")
+    if 50 <= rsi <= 68:
+        up_score += 1
+        reasons_up.append("RSI o'sish tomonini qo'llab-quvvatlaydi")
+    elif 32 <= rsi <= 50:
+        down_score += 1
+        reasons_down.append("RSI pasayish tomonini qo'llab-quvvatlaydi")
+
+    if up_score >= 3 and up_score > down_score:
+        status = "WATCH_UP"
+        direction = "O'SISH OLDI BELGILARI"
+        score = up_score
+        reasons = reasons_up
+    elif down_score >= 3 and down_score > up_score:
+        status = "WATCH_DOWN"
+        direction = "PASAYISH OLDI BELGILARI"
+        score = down_score
+        reasons = reasons_down
+    else:
+        status = "NO_SETUP"
+        direction = "ANIQ BELGI YO'Q"
+        score = max(up_score, down_score)
+        reasons = ["Kuchli va bir-biriga mos keladigan belgilar yetarli emas."]
+
+    return {
+        "status": status,
+        "direction": direction,
+        "setup_strength": f"{score}/5",
+        "last_price": round(last, 8),
+        "rsi_14": round(rsi, 2),
+        "volume_ratio": round(volume_ratio, 2),
+        "short_momentum_percent": round(short_return, 4),
+        "reasons": reasons,
+        "monitoring_timeframe": "1m",
+        "watch_window": "Keyingi 5-15 daqiqa uchun kuzatuv; vaqt yoki yo'nalish kafolatlanmaydi.",
+        "warning": "Bu indikatorlarga asoslangan erta ogohlantirish. Narx harakati oldindan aniq bilinmaydi; yolg'on signallar bo'lishi mumkin.",
+    }
